@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BELLFOUNDRY — 12 Castings, 4 Soot Kinds, One Bellmother</title>
+<style>
+  :root{
+    --ink:#17211D; --parchment:#FFF3D6; --brass:#F2C14E; --teal:#0E4F4A;
+    --teal-hi:#35A99C; --vermilion:#E4572E; --soot:#241A20; --bronze:#B7792B;
+    --panel:rgba(16,24,20,.88); --panel-edge:#3d2f1c;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:#0b100e;
+    font-family:"Avenir Next","Segoe UI",system-ui,-apple-system,sans-serif;color:var(--parchment)}
+  #stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#0b100e}
+  #frame{position:relative;width:1280px;height:720px;flex:0 0 auto;transform-origin:center center}
+  canvas#game{position:absolute;inset:0;width:1280px;height:720px;display:block}
+  .hud{position:absolute;pointer-events:none;text-shadow:0 2px 0 rgba(0,0,0,.55)}
+  /* ---- top bar ---- */
+  #topbar{left:0;right:0;top:0;height:120px;padding:12px 16px 0;
+    background:linear-gradient(180deg,rgba(10,16,13,.92) 55%,rgba(10,16,13,0))}
+  #progression{position:absolute;left:16px;top:12px;font-weight:900;font-size:28px;letter-spacing:.04em;color:var(--parchment)}
+  #progression .phase{color:var(--brass)}
+  #winlose{position:absolute;left:16px;top:56px;font-size:16px;font-weight:700;letter-spacing:.06em;color:#cfe8dd}
+  #winlose b{color:var(--teal-hi)} #winlose i{color:var(--vermilion);font-style:normal}
+  #scoreline{font-variant-numeric:tabular-nums;position:absolute;left:50%;top:2px;transform:translateX(-50%);text-align:center}
+  #score{font-size:56px;font-weight:900;line-height:1;color:var(--parchment);letter-spacing:.02em;
+    font-variant-numeric:tabular-nums;transition:transform .12s ease-out}
+  #score.pop{transform:scale(1.07);font-variant-numeric:tabular-nums}
+  #scoreSub{margin-top:4px;font-size:16px;font-weight:800;letter-spacing:.08em}
+  #best{color:#b9d8cc} #chain{color:var(--brass);margin-left:16px}
+  #chainTimer{font-variant-numeric:tabular-nums;display:inline-block;vertical-align:middle;width:88px;height:8px;margin-left:8px;
+    background:#22302a;border:1px solid #4a5a50;border-radius:4px;overflow:hidden}
+  #chainTimerFill{height:100%;background:var(--brass);width:100%}
+  #chainTimer.frozen{border-color:var(--teal-hi)}
+  #chainTimer.frozen #chainTimerFill{background:var(--teal-hi)}
+  #chordLine{margin-top:6px;font-size:16px;font-weight:900;letter-spacing:.08em;color:var(--teal-hi);
+    font-variant-numeric:tabular-nums}
+  #chordLine .strict{color:var(--vermilion)} #chordLine .free{color:var(--brass)}
+  #lives{position:absolute;right:16px;top:12px;text-align:right}
+  #lives .lbl{font-size:16px;font-weight:800;letter-spacing:.12em;color:#b9d8cc}
+  #lifeBells{font-size:28px;line-height:1.05;color:var(--brass)}
+  #lifeBells .lost{filter:grayscale(1);opacity:.32}
+  /* ---- side panels ---- */
+  .panel{background:var(--panel);border:2px solid var(--panel-edge);border-radius:10px;padding:12px;
+    box-shadow:0 4px 14px rgba(0,0,0,.5)}
+  .panel h3{margin:0 0 8px;font-size:16px;font-weight:900;letter-spacing:.12em;color:var(--brass)}
+  #objectives{left:16px;top:152px;width:240px}
+  .obj{display:flex;justify-content:space-between;align-items:baseline;font-size:16px;font-weight:800;
+    padding:4px 0;color:var(--parchment);font-variant-numeric:tabular-nums}
+  .obj .tick{color:var(--teal-hi);font-weight:900}
+  .obj.done{color:#9fc6b6}
+  .obj .tier{font-weight:900;letter-spacing:.06em}
+  .tier.bronze{color:#d08a4a} .tier.silver{color:#cfd8dc} .tier.gold{color:var(--brass)}
+  .obj .rw{color:#9fc6b6;font-size:16px;font-weight:800}
+  #sootPanel{right:16px;top:152px;width:280px}
+  .sootRow{display:flex;gap:8px;align-items:center;padding:2px 0;font-size:16px;font-weight:700}
+  .sootRow img{width:28px;height:28px;object-fit:contain;filter:drop-shadow(0 2px 2px rgba(0,0,0,.6))}
+  .sootRow .nm{color:var(--parchment);font-weight:900;min-width:92px}
+  .sootRow .ct{color:var(--brass);font-weight:900;min-width:24px;text-align:right}
+  .sootRow .bh{color:#cfe8dd;font-size:16px}
+  #sootCombo{margin-top:8px;padding-top:8px;border-top:1px solid #4a5a50;font-size:16px;font-weight:900;
+    letter-spacing:.08em;color:var(--brass);font-variant-numeric:tabular-nums}
+  #sootCombo .dim{color:#9fc6b6;font-weight:800}
+  /* ---- bottom ---- */
+  #resources{left:16px;bottom:16px;width:252px}
+  .meterLbl{display:flex;justify-content:space-between;font-size:16px;font-weight:900;letter-spacing:.1em}
+  #heatPct{color:var(--vermilion)} #mouldTime{color:var(--parchment)}
+  .meter{height:16px;background:#1c2621;border:1px solid #4a5a50;border-radius:7px;overflow:hidden;margin:4px 0 8px}
+  #heatFill{height:100%;background:linear-gradient(90deg,#b7792b,var(--vermilion));width:0%}
+  #mouldFill{font-variant-numeric:tabular-nums;height:100%;background:var(--teal-hi);width:100%}
+  #toolsHeld{font-size:16px;font-weight:800;letter-spacing:.05em;color:#d8fff4}
+  #toolsHeld b{color:var(--brass)}
+  #ventGauge{position:relative;height:18px;background:#1c2621;border:1px solid #4a5a50;border-radius:7px;overflow:hidden;margin:4px 0 4px}
+  #ventGold{position:absolute;top:0;bottom:0;background:rgba(242,193,78,.55);border-left:2px solid var(--brass);border-right:2px solid var(--brass)}
+  #ventNeedle{position:absolute;top:0;bottom:0;width:4px;background:var(--parchment);box-shadow:0 0 6px rgba(255,243,214,.8)}
+  #ventGauge.hot #ventNeedle{background:var(--brass)}
+  #ventLbl{color:var(--brass)}
+  #ventState{color:#9fc6b6;font-size:16px;font-weight:800;letter-spacing:.05em}
+  #ventBtn{pointer-events:auto;cursor:pointer;margin-top:6px;width:100%;padding:6px 0;border-radius:8px;
+    background:#2a1c12;color:var(--brass);border:2px solid var(--brass);font-size:16px;font-weight:900;letter-spacing:.1em}
+  #ventBtn:hover{filter:brightness(1.25)}
+  #legend{left:50%;bottom:12px;transform:translateX(-50%);text-align:center;font-size:16px;font-weight:800;
+    letter-spacing:.07em;color:#e9f5ee;background:rgba(10,16,13,.72);padding:8px 16px;border-radius:8px;
+    border:1px solid rgba(242,193,78,.35)}
+  #legend b{color:var(--brass)}
+  /* ---- event + floats ---- */
+  #event{left:50%;top:288px;transform:translateX(-50%);font-size:64px;font-weight:900;letter-spacing:.03em;
+    color:var(--brass);text-align:center;white-space:nowrap;
+    text-shadow:0 3px 0 #6b3d10,0 6px 18px rgba(0,0,0,.75)}
+  .floatScore{position:absolute;font-size:28px;font-weight:900;color:var(--parchment);pointer-events:none;
+    text-shadow:0 2px 0 rgba(0,0,0,.7);font-variant-numeric:tabular-nums}
+  .floatScore small{color:var(--brass);font-size:16px}
+  /* ---- overlays ---- */
+  .overlay{position:absolute;inset:0;display:none;align-items:center;justify-content:center;
+    background:rgba(8,12,10,.62);pointer-events:auto}
+  .overlay.show{display:flex}
+  .card{background:#141d18;border:3px solid var(--bronze);border-radius:14px;padding:24px 32px;max-width:880px;
+    box-shadow:0 18px 50px rgba(0,0,0,.7);text-align:center}
+  .card h1{margin:0 0 8px;font-size:28px;font-weight:900;letter-spacing:.03em;color:var(--parchment)}
+  .card h1 .accent{color:var(--vermilion)}
+  .card h2{margin:0 0 16px;font-size:16px;font-weight:800;letter-spacing:.12em;color:var(--brass)}
+  .statGrid{display:flex;gap:24px;justify-content:center;margin:16px 0 8px;flex-wrap:wrap}
+  .stat{min-width:120px}
+  .stat .v{font-size:28px;font-weight:900;color:var(--parchment);font-variant-numeric:tabular-nums}
+  .stat .k{font-size:16px;font-weight:800;letter-spacing:.12em;color:#9fc6b6}
+  .btn{pointer-events:auto;cursor:pointer;display:inline-block;margin-top:16px;padding:12px 32px;border-radius:10px;
+    background:var(--brass);color:var(--ink);font-size:16px;font-weight:900;letter-spacing:.06em;border:none;
+    box-shadow:0 4px 0 #8a5f14}
+  .btn:hover{filter:brightness(1.07)}
+  .toolRow{display:flex;gap:16px;justify-content:center;margin-top:12px}
+  .toolCard{width:240px;background:#1b2620;border:2px solid var(--panel-edge);border-radius:12px;padding:16px;cursor:pointer}
+  .toolCard:hover{border-color:var(--brass)}
+  .toolCard .tn{font-size:16px;font-weight:900;color:var(--brass);letter-spacing:.04em}
+  .toolCard .td{font-size:16px;color:#e9f5ee;margin-top:8px;line-height:1.35}
+  .toolCard .tk{margin-top:12px;font-size:16px;font-weight:800;color:#9fc6b6;letter-spacing:.1em}
+  .toolCard .tag{display:inline-block;margin-top:8px;padding:2px 10px;border-radius:8px;border:1px solid var(--teal-hi);
+    color:var(--teal-hi);font-size:16px;font-weight:900;letter-spacing:.12em}
+  .toolCard .syn{margin-top:10px;padding:8px;border-radius:8px;background:rgba(242,193,78,.14);
+    border:1px solid var(--brass);color:var(--parchment);font-size:16px;font-weight:800;line-height:1.35}
+  .toolCard .syn b{color:var(--brass)}
+  #overBreakdown{margin:14px auto 4px;max-width:640px;text-align:left}
+  .bdRow{display:flex;justify-content:space-between;font-size:16px;font-weight:800;padding:3px 0;
+    color:#e9f5ee;font-variant-numeric:tabular-nums;border-bottom:1px solid rgba(255,243,214,.14)}
+  .bdRow .v{color:var(--brass);font-weight:900}
+  .bdRow.total{color:var(--parchment);font-weight:900;border-bottom:none}
+  #startCard p{font-size:16px;line-height:1.45;color:#e9f5ee;max-width:640px;margin:8px auto}
+  #startCard .rule{font-size:16px;font-weight:900;color:var(--parchment)}
+  #status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="frame">
+    <canvas id="game" width="1280" height="720" aria-label="Bellfoundry: swing the bronze clapper, strike bells in harmonic order, manage heat"></canvas>
+
+    <div class="hud" id="topbar">
+      <div id="progression">CASTING <span id="castNow">1</span>/12 · <span class="phase" id="phaseLbl">FIRST POUR</span></div>
+      <div id="winlose"><b>WIN</b> cast all bells · <i>LOSE</i> 3 cracks or mould cold</div>
+      <div id="scoreline">
+        <div id="score">0</div>
+        <div id="scoreSub"><span id="best">BEST 0</span><span id="chain">CHAIN ×1</span><span id="chainTimer"><span id="chainTimerFill"></span></span></div>
+        <div id="chordLine">KEY C · CHORD I C–E–G · <span class="free">FREE ORDER</span> · 0/3</div>
+      </div>
+      <div id="lives"><div class="lbl">BELLS LEFT</div><div id="lifeBells">🔔🔔🔔</div></div>
+    </div>
+
+    <div class="hud panel" id="objectives">
+      <h3>CASTING ORDERS</h3>
+      <div class="obj" id="objCast"><span><span class="tier bronze">BRONZE</span> CAST BELLS</span><span><span class="tick" id="objCastTick"></span> <span id="objCastN">0/3</span></span></div>
+      <div class="obj" id="objChord"><span><span class="tier silver">SILVER</span> 2 CHORDS</span><span><span class="tick" id="objChordTick"></span> <span id="objChordN">0/2</span></span></div>
+      <div class="obj" id="objGold"><span><span class="tier gold">GOLD</span> <span id="objGoldLbl">3 PERFECT INTERVALS</span></span><span><span class="tick" id="objGoldTick"></span> <span id="objGoldN">0/3</span></span></div>
+      <div class="obj" id="objPlate"><span>BELLMOTHER PLATES</span><span><span class="tick" id="objPlateTick"></span> <span id="objPlateN">—</span></span></div>
+      <div class="obj"><span class="rw" id="objRewards">REWARDS 500 · 1,500 · 3,000</span></div>
+    </div>
+
+    <div class="hud panel" id="sootPanel">
+      <h3>SOOT IN THE FOUNDRY · <span id="sootTotal">0</span></h3>
+      <div class="sootRow"><img id="sootImgSump" alt=""><span class="nm">SUMP</span><span class="ct" id="sootSump">0</span><span class="bh">dampens ring</span></div>
+      <div class="sootRow"><img id="sootImgSkitter" alt=""><span class="nm">SKITTER</span><span class="ct" id="sootSkitter">0</span><span class="bh">steals time</span></div>
+      <div class="sootRow"><img id="sootImgMoth" alt=""><span class="nm">MUFFLE MOTH</span><span class="ct" id="sootMoth">0</span><span class="bh">hides notes</span></div>
+      <div class="sootRow"><img id="sootImgWisp" alt=""><span class="nm">CINDER WISP</span><span class="ct" id="sootWisp">0</span><span class="bh">vent +12 · blooms on sump</span></div>
+      <div id="sootCombo">SOOT COMBO <span class="dim">graze soot in a row</span></div>
+    </div>
+
+    <div class="hud panel" id="resources">
+      <div class="meterLbl"><span>HEAT</span><span id="heatPct">0%</span></div>
+      <div class="meter"><div id="heatFill"></div></div>
+      <div class="meterLbl"><span>MOULD</span><span id="mouldTime">1:15</span></div>
+      <div class="meter"><div id="mouldFill"></div></div>
+      <div class="meterLbl"><span id="ventLbl">VENT · GOLD = DUMP</span><span id="ventState">needle…</span></div>
+      <div id="ventGauge"><div id="ventGold"></div><div id="ventNeedle"></div></div>
+      <button id="ventBtn" type="button">VENT [V]</button>
+      <div id="toolsHeld">TOOLS <b id="toolsList">none yet</b></div>
+    </div>
+
+    <div class="hud" id="legend"><b>MOUSE / A·D</b> CRANE &nbsp; <b>CLICK / SPACE</b> PUMP &nbsp; <b>SHIFT</b> BRAKE &nbsp; <b>V</b> VENT IN GOLD &nbsp; <b>R</b> RESTART &nbsp; <b>P</b> PAUSE &nbsp; <b>M</b> MUTE</div>
+    <div class="hud" id="event"></div>
+    <div id="floatLayer"></div>
+
+    <div class="overlay" id="startOverlay">
+      <div class="card" id="startCard">
+        <h1>BELLFOUNDRY</h1>
+        <h2>12 CASTINGS · 4 SOOT KINDS · ONE BELLMOTHER</h2>
+        <p class="rule">Swing the bronze clapper. Sound the called chord. Build the chain — and never let the heat crack the bell.</p>
+        <p>Move the crane with the mouse or A/D. Click or SPACE to pump, SHIFT to brake. Each casting has a KEY and a chord progression (I–V–vi–IV): strike the chord tones — free order early, strict root→third→fifth later. Perfect thirds, fifths and octaves pay harmony bonuses; completing a chord retunes the bells. Vent with V when the needle crosses GOLD to dump heat and freeze the chain — miss and the chain dies. Graze soot in a row for SOOT COMBO, keep wisps away from sumps or they bloom, and draft tools whose tags synergise. Cast 3 bells before the mould goes cold; survive 12 castings and break the Bellmother's 4 plates.</p>
+        <button class="btn" id="startBtn">START THE POUR</button>
+      </div>
+    </div>
+
+    <div class="overlay" id="draftOverlay">
+      <div class="card">
+        <h1>CHOOSE A TOOL</h1>
+        <h2 id="draftSub">CASTING 3 COMPLETE · THE FOUNDRY OFFERS</h2>
+        <div class="statGrid" id="draftStats"></div>
+        <div class="toolRow" id="toolRow"></div>
+      </div>
+    </div>
+
+    <div class="overlay" id="overOverlay">
+      <div class="card">
+        <h1 id="overTitle">THIRD <span class="accent">CRACK</span></h1>
+        <h2 id="overSub">THE BELL COULD TAKE NO MORE</h2>
+        <div class="statGrid" id="overStats"></div>
+        <div id="overBreakdown"></div>
+        <button class="btn" id="restartBtn">POUR AGAIN (R)</button>
+      </div>
+    </div>
+
+    <div class="overlay" id="pauseOverlay">
+      <div class="card">
+        <h1>PAUSED</h1>
+        <h2>THE FOUNDRY HOLDS ITS BREATH</h2>
+        <p style="font-size:16px;color:#e9f5ee">P resume · R restart · M mute · S shake on/off</p>
+        <button class="btn" id="resumeBtn">RESUME</button>
+      </div>
+    </div>
+
+    <p id="status" role="status" aria-live="polite"></p>
+  </div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
